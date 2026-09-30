@@ -252,7 +252,7 @@ prepareProjectReportScenario <- function(dataMagpie, project, map) {
   )
 
   finalDataMagpie <- finalResults$object
-  finalDataMagpie <- filterProjectReportRegions(finalDataMagpie)
+#finalDataMagpie <- filterProjectReportRegions(finalDataMagpie)
   finalDataMagpie <- filterProjectReportYears(finalDataMagpie)
 
   return(mbind(finalDataMagpie))
