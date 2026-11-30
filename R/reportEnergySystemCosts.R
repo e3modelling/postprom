@@ -35,7 +35,7 @@ reportEnergySystemCosts <- function(path, regions, years, Aggrregions) {
   finalEnergy <- readGDX(path, "VmFinalEnergy", field = "l")[regions, years, ]           # Mtoe
   fuelPrice <- readGDX(path, "VmPriceFuelSubsecCarVal", field = "l")[regions, years, ]   # k$2015/toe
   carbonPrice <- readGDX(path, "VmPriceCarbon", field = "l")[regions, years, ]           # k$2015/toe
-  iGDP <- calcOutput("iGDP_MER", aggregate = TRUE,  regionmapping = "regionmappingOPDEV5.csv")
+  iGDP <- calcOutput("iGDP_MER", aggregate = TRUE,  regionmapping = "regionmappingADB.csv")
   iGDP <- collapseDim(iGDP,3)
   iGDP <- iGDP[regions, years,]
   

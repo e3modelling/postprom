@@ -18,7 +18,7 @@
 #' @importFrom magclass getItems add_dimension
 #' @export
 reportGDP_MER <- function(path, regions, years) {
-  GDP_MER <- calcOutput("iGDP_MER", aggregate = TRUE,  regionmapping = "regionmappingOPDEV5.csv")
+  GDP_MER <- calcOutput("iGDP_MER", aggregate = TRUE,  regionmapping = "regionmappingADB.csv")
   getItems(GDP_MER, 3) <- "GDP|MER"
   GDP_MER <- add_dimension(GDP_MER, dim = 3.2, add = "unit", nm = "billion US$2015/yr")
   GDP_MER <-  GDP_MER[regions, years,]

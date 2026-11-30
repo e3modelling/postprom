@@ -25,7 +25,7 @@ writeMagpieLandCover <- function(reportMifPath, outMifPath, scenario) {
     matches
   }, character(1))
 
-  regions <- madrat::toolGetMapping("regionmappingOPDEV5.csv", "regional", where = "mrprom")
+  regions <- madrat::toolGetMapping("regionmappingADB.csv", "regional", where = "mrprom")
   resCy <- unique(regions[["Region.Code"]])
   h12For <- ifelse(resCy %in% .EU28, "EUR", resCy)
   areas <- report[unique(h12For), , sources]

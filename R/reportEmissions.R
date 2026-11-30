@@ -172,9 +172,13 @@ reportEmissions <- function(path, regions, years) {
     if (afoluSource == "PRISMA") {
       AFOLU_CDR <- getREMIND_MAgPIE_PRISMA(path, grossCO2Demand)[, years, ][regions, , ]
     } else {
+      EUR <- getGLOBIOMEU(path, grossCO2Demand)[, years, ]
+      getRegions(EUR)[getRegions(EUR) == "EU27"] <- "EUR"
+      RWO <- getREMIND_MAgPIE_SoCDR(path, grossCO2Demand)[, years, ]
+      RWO <- remapRWO(RWO, regions)
       AFOLU_CDR <- mbind(
-        getGLOBIOMEU(path, grossCO2Demand)[, years, ],
-        getREMIND_MAgPIE_SoCDR(path, grossCO2Demand)[, years, ]
+        EUR["EUR",,],
+        RWO[setdiff(getRegions(RWO),"EUR"),,]
       )[regions, , ]
     }
     AFOLUCO2 <- AFOLU_CDR[, , "Emissions|CO2|AFOLU"]
@@ -184,6 +188,11 @@ reportEmissions <- function(path, regions, years) {
   # ========================= Industrial Processes ===========================
   IndustrialProcesses <- getIndustrialProcesses(
     path, grossCO2Demand
+  )
+  
+  IndustrialProcesses <- remapIndustrialProcesses(
+    IndustrialProcesses,
+    regions
   )[regions, years, ]
   # -----------------------------------------------------------------------
   EmissionsCo2 <- mbind(
@@ -1029,4 +1038,347 @@ getIndustrialProcesses <- function(path, magpie_object) {
     as.magpie()
 
   return(IndustrialProcesses)
+}
+
+remapRWO <- function(
+    RWO,
+    regions,
+    year = 2020,
+    weightVariable = "Energy.MtCO2.CO2",
+    newMapping = "regionmappingADB.csv"
+) {
+  
+  # -------------------------------------------------------
+  # 1. Read CO2 emissions weights
+  # -------------------------------------------------------
+  
+  weight_EMI_CO2 <- readSource("PIK", convert = TRUE)
+  
+  weight_EMI_CO2 <- weight_EMI_CO2[, year, weightVariable]
+  
+  weight_EMI_CO2[is.na(weight_EMI_CO2)] <- 0
+  
+  # -------------------------------------------------------
+  # 2. Read regional mappings
+  # -------------------------------------------------------
+  
+  mapOld <- toolGetMapping("regionmappingH12.csv", where = "madrat")
+  
+  mapADB <- toolGetMapping(
+    newMapping,
+    "regional",
+    where = "mrprom"
+  )
+  
+  # -------------------------------------------------------
+  # 3. Create mapping between old and new regions
+  # -------------------------------------------------------
+  colnames(mapOld)[colnames(mapOld) == "CountryCode"] <- "ISO3.Code"
+  colnames(mapOld)[colnames(mapOld) == "RegionCode"] <- "Region.Code"
+  
+  rmap <- merge(
+    mapOld[, c("ISO3.Code", "Region.Code")],
+    mapADB[, c("ISO3.Code", "Region.Code")],
+    by = "ISO3.Code",
+    suffixes = c(".old", ".new")
+  )
+  
+  colnames(rmap) <- c(
+    "ISO3.Code",
+    "regionCode",
+    "targetRegion"
+  )
+  
+  # Harmonise old regional names
+  
+  rmap$regionCode[
+    rmap$regionCode %in% c("EU", "EUR", "EU27")
+  ] <- "EU28"
+  
+  # Harmonise new regional names
+  
+  regionRename <- c(
+    "HSEA" = "HSE",
+    "OSEA" = "OSE",
+    "EU"   = "EUR",
+    "MENA" = "MEA"
+  )
+  
+  idx <- rmap$targetRegion %in% names(regionRename)
+  
+  rmap$targetRegion[idx] <-
+    unname(regionRename[rmap$targetRegion[idx]])
+  
+  # -------------------------------------------------------
+  # 4. Remove global aggregate
+  # -------------------------------------------------------
+  
+  RWO <- RWO[setdiff(getRegions(RWO),c("GLO", "GBR")), , ]
+  
+  # Keep relevant regions
+  rmap <- rmap[
+    rmap$regionCode %in% getRegions(RWO) &
+      rmap$targetRegion %in% regions,
+  ]
+  
+  rmap <- unique(rmap)
+  
+  # Check mapping coverage
+  
+  missingOld <- setdiff(
+    getRegions(RWO),
+    rmap$regionCode
+  )
+  
+  missingNew <- setdiff(
+    regions,
+    rmap$targetRegion
+  )
+  
+  if (length(missingOld) > 0) {
+    stop(
+      "Missing old regions: ",
+      paste(missingOld, collapse = ", ")
+    )
+  }
+  
+  if (length(missingNew) > 0) {
+    stop(
+      "Missing new regions: ",
+      paste(missingNew, collapse = ", ")
+    )
+  }
+  
+  # -------------------------------------------------------
+  # 5. Disaggregate old regions to individual countries
+  # -------------------------------------------------------
+  
+  RWO_country <- toolAggregate(
+    RWO,
+    weight = weight_EMI_CO2,
+    rel = rmap[, c("regionCode", "ISO3.Code")],
+    from = "regionCode",
+    to = "ISO3.Code"
+  )
+  
+  # -------------------------------------------------------
+  # 6. Aggregate countries to the new regional resolution
+  # -------------------------------------------------------
+  
+  RWO_new <- toolAggregate(
+    RWO_country,
+    weight = NULL,
+    rel = rmap[, c("ISO3.Code", "targetRegion")],
+    from = "ISO3.Code",
+    to = "targetRegion"
+  )
+  
+  # Apply desired regional order
+  
+  RWO_new <- RWO_new[regions, , ]
+  
+  # -------------------------------------------------------
+  # 7. Validate conservation of total values
+  # -------------------------------------------------------
+  
+  totalOld <- dimSums(RWO, dim = 1)
+  totalNew <- dimSums(RWO_new, dim = 1)
+  
+  check <- all.equal(
+    as.numeric(totalOld),
+    as.numeric(totalNew),
+    tolerance = 1e-8
+  )
+  
+  if (!isTRUE(check)) {
+    stop("Regional disaggregation does not preserve totals: ", check)
+  }
+  
+  return(RWO_new)
+}
+
+remapIndustrialProcesses <- function(
+    IndustrialProcesses,
+    regions,
+    year = 2020,
+    weightVariable = "Industrial Processes and Product Use.MtCO2.CO2",
+    newMapping = "regionmappingADB.csv"
+) {
+  
+  # -------------------------------------------------------
+  # 1. Read industrial CO2 emissions weights
+  # -------------------------------------------------------
+  
+  weight_EMI_CO2 <- readSource("PIK", convert = TRUE)
+  
+  weight_EMI_CO2 <- weight_EMI_CO2[, year, weightVariable]
+  
+  weight_EMI_CO2[is.na(weight_EMI_CO2)] <- 0
+  
+  # -------------------------------------------------------
+  # 2. Read regional mappings
+  # -------------------------------------------------------
+  
+  mapOld <- toolGetMapping(
+    "regionmappingH12.csv",
+    where = "madrat"
+  )
+  
+  mapADB <- toolGetMapping(
+    newMapping,
+    "regional",
+    where = "mrprom"
+  )
+  
+  colnames(mapOld)[colnames(mapOld) == "CountryCode"] <- "ISO3.Code"
+  colnames(mapOld)[colnames(mapOld) == "RegionCode"] <- "Region.Code"
+  
+  # -------------------------------------------------------
+  # 3. Create mapping between old and new regions
+  # -------------------------------------------------------
+  
+  rmap <- merge(
+    mapOld[, c("ISO3.Code", "Region.Code")],
+    mapADB[, c("ISO3.Code", "Region.Code")],
+    by = "ISO3.Code",
+    suffixes = c(".old", ".new")
+  )
+  
+  colnames(rmap) <- c(
+    "ISO3.Code",
+    "regionCode",
+    "targetRegion"
+  )
+  
+  # -------------------------------------------------------
+  # 4. Remove global aggregate and GBR
+  # -------------------------------------------------------
+  
+  IndustrialProcesses <- IndustrialProcesses[
+    setdiff(
+      getRegions(IndustrialProcesses),
+      c("World", "GLO", "GBR")
+    ), , 
+  ]
+  
+  # Preserve countries already represented individually
+  
+  idx <- rmap$ISO3.Code %in% getRegions(IndustrialProcesses)
+  
+  rmap$regionCode[idx] <- rmap$ISO3.Code[idx]
+  
+  # Harmonise new regional names
+  
+  regionRename <- c(
+    "HSEA" = "HSE",
+    "OSEA" = "OSE",
+    "EU"   = "EUR",
+    "MENA" = "MEA"
+  )
+  
+  idx <- rmap$targetRegion %in% names(regionRename)
+  
+  rmap$targetRegion[idx] <-
+    unname(regionRename[rmap$targetRegion[idx]])
+  
+  # Keep relevant regions
+  
+  rmap <- rmap[
+    rmap$regionCode %in% getRegions(IndustrialProcesses) &
+      rmap$targetRegion %in% regions,
+  ]
+  
+  rmap <- unique(rmap)
+  
+  # -------------------------------------------------------
+  # 5. Check mapping coverage
+  # -------------------------------------------------------
+  
+  missingOld <- setdiff(
+    getRegions(IndustrialProcesses),
+    rmap$regionCode
+  )
+  
+  missingNew <- setdiff(
+    regions,
+    rmap$targetRegion
+  )
+  
+  if (length(missingOld) > 0) {
+    stop(
+      "Missing old regions: ",
+      paste(missingOld, collapse = ", ")
+    )
+  }
+  
+  if (length(missingNew) > 0) {
+    stop(
+      "Missing new regions: ",
+      paste(missingNew, collapse = ", ")
+    )
+  }
+  
+  # -------------------------------------------------------
+  # 6. Disaggregate using industrial CO2 emissions weights
+  # -------------------------------------------------------
+  
+  # Keep countries available in the weights
+  rmap <- rmap[
+    rmap$ISO3.Code %in% getRegions(weight_EMI_CO2),
+  ]
+  
+  # Align weights with the mapping
+  weight_EMI_CO2 <- weight_EMI_CO2[
+    unique(rmap$ISO3.Code), , 
+  ]
+  
+  # Disaggregate
+  IndustrialProcesses_country <- toolAggregate(
+    IndustrialProcesses,
+    weight = weight_EMI_CO2,
+    rel = rmap[, c("regionCode", "ISO3.Code")],
+    from = "regionCode",
+    to = "ISO3.Code",
+    dim = 1
+  )
+  
+  # -------------------------------------------------------
+  # 7. Aggregate countries to the new regional resolution
+  # -------------------------------------------------------
+  
+  IndustrialProcesses_new <- toolAggregate(
+    IndustrialProcesses_country,
+    weight = NULL,
+    rel = rmap[, c("ISO3.Code", "targetRegion")],
+    from = "ISO3.Code",
+    to = "targetRegion"
+  )
+  
+  # Apply desired regional order
+  
+  IndustrialProcesses_new <- IndustrialProcesses_new[
+    regions, , 
+  ]
+  
+  # -------------------------------------------------------
+  # 8. Validate conservation of total emissions
+  # -------------------------------------------------------
+  
+  totalOld <- dimSums(IndustrialProcesses, dim = 1)
+  totalNew <- dimSums(IndustrialProcesses_new, dim = 1)
+  
+  check <- all.equal(
+    as.numeric(totalOld),
+    as.numeric(totalNew),
+    tolerance = 1e-8
+  )
+  
+  if (!isTRUE(check)) {
+    stop(
+      "Regional disaggregation does not preserve totals: ",
+      check
+    )
+  }
+  
+  return(IndustrialProcesses_new)
 }
