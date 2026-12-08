@@ -37,15 +37,18 @@ reportEnergyService <- function(path, regions, years) {
     dim = 3.1
   )
   names(dimnames(IS))[3] <- "sector"
-  getItems(IS, 3) <- paste0("Energy Service|Iron & Steel|", IND_SERVS$.te[match(getItems(IS, 3), IND_SERVS$i)])
+  getItems(IS, 3) <- paste0(
+    "Energy Service|Iron & Steel|",
+    sub(".*\\s+", "", IND_SERVS$.te[match(getItems(IS, 3), IND_SERVS$i)]),
+    "|",
+    IND_SERVS$.te[match(getItems(IS, 3), IND_SERVS$i)]
+  )
+  IS <- helperAggregateLevel(IS, level = 2, recursive = TRUE)
 
   # Units
   ag_units <- c("1e9 ha", "1e9 ha", "1e9 ha", "1e6 ha", "1e9 ha", "1e9 LU", "1e6 m^3", "1e6 tonnes")
-  
-  IS <- helperAggregateLevel(IS, level = 2, recursive = TRUE)
-  
   agriculture <- add_dimension(agriculture, dim = 3.2, add = "unit", nm = ag_units, expand = FALSE)
-  IS <- add_dimension(IS, dim = 3.2, add = "unit", nm =  "Mtonnes")
+  IS <- add_dimension(IS, dim = 3.2, add = "unit", nm = "Mtonnes")
 
   magpie_object <- mbind(IS, agriculture)
   return(magpie_object)

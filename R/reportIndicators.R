@@ -263,7 +263,7 @@ reportIndicators <- function(reports, path, regions, years, blabla_regions) {
   CarbonIronandSteel <- reports[,,"Emissions|CO2|Energy|Demand|Industry|Iron and Steel.Mt CO2/yr"]
   CarbonIronandSteel <- collapseDim(CarbonIronandSteel, dim = 3.2)
   
-  EnergyServiceIronandSteel <- reports[,,"Energy Service|Iron & Steel.Mtonnes"]
+  EnergyServiceIronandSteel <- reports[,,"Energy Service|Iron & Steel|Steel.Mtonnes"]
   EnergyServiceIronandSteel <- collapseDim(EnergyServiceIronandSteel, dim = 3.2)
   
   CarbonIntensityofIronandSteel <- CarbonIronandSteel / EnergyServiceIronandSteel
