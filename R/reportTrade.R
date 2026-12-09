@@ -55,5 +55,26 @@ reportTrade <- function(path, regions, years) {
   }
 
   magpie_object <- add_dimension(magpie_object, dim = 3.2, add = "unit", nm = units)
+  
+  #########  Trade|Exports|Commodities|
+  V14Exp <- readGDX(path, c("V14Exp"), field = "l")[regions, years, ]
+  getItems(V14Exp, 3) <- paste0("Trade|Export|Commodities|", getItems(V14Exp, 3))
+  
+  #########  Trade|Imports|Commodities|
+  V14Imp <- readGDX(path, c("V14Imp"), field = "l")[regions, years, ]
+  getItems(V14Imp, 3) <- paste0("Trade|Import|Commodities|", getItems(V14Imp, 3))
+  
+  ####### combine Exports, Imports
+  Trade <- mbind(V14Exp, V14Imp)
+  
+  Trade <- helperAggregateLevel(Trade, level = 3, recursive = TRUE)
+  
+  Trade <- add_dimension(Trade, dim = 3.2, add = "unit", nm = "Mtonnes")
+  
+  Trade[,2010:2018,] <- 0
+  
+  ############
+  magpie_object <- mbind(magpie_object, Trade)
+  
   return(magpie_object)
 }

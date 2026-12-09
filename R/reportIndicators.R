@@ -260,7 +260,7 @@ reportIndicators <- function(reports, path, regions, years, blabla_regions) {
   # =========Emissions|CO2|Energy|Demand|Industry|Iron and Steel.Mt CO2/yr
   # ========= devided by 
   # ======Energy Service|Iron & Steel.Mtonnes============
-  CarbonIronandSteel <- reports[,,"Emissions|CO2|Energy|Demand|Industry|Iron and Steel.Mt CO2/yr"]
+  CarbonIronandSteel <- reports[,,"Gross Emissions|CO2|Energy|Demand|Industry|Iron and Steel.Mt CO2/yr"]
   CarbonIronandSteel <- collapseDim(CarbonIronandSteel, dim = 3.2)
   
   EnergyServiceIronandSteel <- reports[,,"Energy Service|Iron & Steel|Steel.Mtonnes"]
@@ -269,6 +269,7 @@ reportIndicators <- function(reports, path, regions, years, blabla_regions) {
   CarbonIntensityofIronandSteel <- CarbonIronandSteel / EnergyServiceIronandSteel
   getItems(CarbonIntensityofIronandSteel, 3) <- "Carbon Intensity|Iron and Steel"
   names(dimnames(CarbonIntensityofIronandSteel))[3] <- "CarbonIntensityofIronandSteel"
+  CarbonIntensityofIronandSteel[,2010:2018,] <- 0
   CarbonIntensityofIronandSteel <- add_dimension(CarbonIntensityofIronandSteel, dim = 3.2, add = "unit", nm = "Mt CO2/Mtonnes")
   
   # ============Energy intensity of Transportation============
