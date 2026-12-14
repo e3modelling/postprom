@@ -148,7 +148,7 @@ reportEmissions <- function(path, regions, years) {
   else if (file.exists(iEmissions_magpie)) "softmif" else "exo"  # fallback for pre-tag gdx
   
   AFOLUCh4N2o <- NULL; extraAFOLU <- NULL; kyotoAfolu <- NULL
-
+  landEmiMode <- "external"
   if (landEmiMode == "softmif") {
     if (!file.exists(iEmissions_magpie))
       stop("sLandEmiMode=softmif but iEmissions_magpie.mif is missing at ", iEmissions_magpie)
@@ -168,7 +168,7 @@ reportEmissions <- function(path, regions, years) {
     extraAFOLU <- internalAfolu$extra
   } else {
     # exo: external default sources (legacy) — choose between SoCDR and PRISMA
-    afoluSource <- "SoCDR"  # "SoCDR" or "PRISMA"
+    afoluSource <- "PRISMA"  # "SoCDR" or "PRISMA"
     if (afoluSource == "PRISMA") {
       AFOLU_CDR <- getREMIND_MAgPIE_PRISMA(path, grossCO2Demand)[, years, ][regions, , ]
     } else {
@@ -984,8 +984,8 @@ getREMIND_MAgPIE_PRISMA <- function(path, magpie_object) {
 
   # Filter REMIND_MAgPIE_PRISMA by policy tier
   scenario <- c(
-    noPolicy = "SSP2_Meet_Aspirations", NPi = "SSP2_Meet_Aspirations",
-    "2C" = "SSP2_Late_Reawakening", "1.5C" = "SSP2_Asymmetric_Roll_Back"
+    noPolicy = "SSP2_Meet_Aspirations", NPi = "SSP2 - Current Policies - Medium ICT",
+    "2C" = "SSP2_Late_Reawakening", "1.5C" = "SSP2 - Net-Zero - Medium ICT"
   )
   REMIND_MAgPIE_PRISMA <- REMIND_MAgPIE_PRISMA[, , scenario[[tier]]]
 
@@ -1011,10 +1011,8 @@ getREMIND_MAgPIE_PRISMA <- function(path, magpie_object) {
   EU28 <- toolAggregate(REMIND_MAgPIE_PRISMA["EU28", , ], weight = weight_EMI_CO2[EU28[["Region.Code"]], , ], rel = EU28, from = "ISO3.Code", to = "Region.Code")
 
   AFOLU_CDR <- mbind(REMIND_MAgPIE_PRISMA, EU28)
-
-  # take absolute value
-  AFOLU_CDR[, , "Carbon Removal|Land Use"] <-
-    abs(AFOLU_CDR[, , "Carbon Removal|Land Use"])
+  
+  AFOLU_CDR <- add_columns(AFOLU_CDR, addnm = "Carbon Removal|Land Use", dim = 3, fill = 0)
 
   return(AFOLU_CDR)
 }
