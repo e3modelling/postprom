@@ -64,7 +64,7 @@ PrimaryEnergy <- PrimaryEnergy[, ,
 
   # -------------------------- CCS split ------------------------------------
   # Fuel input of CCS power, hydrogen and industry technologies (as in Q06CO2CaptureCCS)
-  efCCS <- c("HCL", "LGN", "NGS", "OGS")
+  efCCS <- c("HCL", "LGN", "NGS", "OGS", "BMSWAS", "BGSL", "BKRS", "BGDO", "BGAS")
   CCS <- readGDX(path, "CCS")
   H2CCS <- readGDX(path, "H2CCS")
   CCSTECH <- readGDX(path, "CCSTECH")
@@ -83,7 +83,7 @@ PrimaryEnergy <- PrimaryEnergy[, ,
   fuelCCS <- dimSums(fuelCCSElec, dim = 3.1)[, , efCCS] + dimSums(fuelCCSH2, dim = 3.1)[, , efCCS] +
     dimSums(fuelCCSInd, dim = c(3.1, 3.2))[, , efCCS]
 
-  CCStoEF <- BALEFtoEF %>% filter(BALEF %in% c("Coal", "Gas"))
+  CCStoEF <- BALEFtoEF %>% filter(BALEF %in% c("Coal", "Gas", "Biofuels"))
   fuelCCS <- toolAggregate(fuelCCS, dim = 3, rel = CCStoEF, from = "EFS", to = "BALEF")
   getItems(fuelCCS, 3) <- paste0("Primary Energy|", getItems(fuelCCS, 3))
   # CCS fuel cannot exceed primary consumption
