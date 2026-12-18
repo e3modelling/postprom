@@ -90,8 +90,10 @@ reportEnergySystemCosts <- function(path, regions, years, Aggrregions) {
   xbGDP <- x[,,"Energy System Cost with Carbon Price"] / iGDP * 100
   getItems(xbGDP, 3) <- "Energy System Cost with Carbon Price % GDP|MER"
   
-  
-  x <- add_dimension(x, dim = 3.2, add = "unit", nm = "billion US$2015/yr")
+  usd2015to2010 <- 1 / 1.087  # 1.087 is from calcIEnvPolicies.R (line 61) in mrprom, used to convert 2010 to 2015 USD
+  x <- x * usd2015to2010
+
+  x <- add_dimension(x, dim = 3.2, add = "unit", nm = "billion USD_2010/yr")
   xaGDP <- add_dimension(xaGDP, dim = 3.2, add = "unit", nm = "1")
   xbGDP <- add_dimension(xbGDP, dim = 3.2, add = "unit", nm = "1")
   
