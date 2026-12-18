@@ -76,14 +76,16 @@ PrimaryEnergy <- PrimaryEnergy[, ,
     readGDX(path, "i04ShareFuels")[regions, , CCS]
   fuelCCSH2 <- readGDX(path, "VmProdH2", field = "l")[regions, years, H2CCS] *
     (inputH2[[1]][regions, years, H2CCS] + inputH2[[2]][regions, years, H2CCS])
-  fuelCCSInd <- readGDX(path, "V02EquipCapTechSubsec", field = "l")[regions, years, CCSTECH][, , INDSE1] *
-    readGDX(path, "i02util")[regions, years, CCSTECH][, , INDSE1] *
-    readGDX(path, "i02ShareBlend")[regions, years, CCSTECH][, , INDSE1]
+  # fuelCCSInd <- readGDX(path, "V02EquipCapTechSubsec", field = "l")[regions, years, CCSTECH][, , INDSE1] *
+  #   readGDX(path, "i02util")[regions, years, CCSTECH][, , INDSE1] *
+  #   readGDX(path, "i02ShareBlend")[regions, years, CCSTECH][, , INDSE1]
 
-  fuelCCS <- dimSums(fuelCCSElec, dim = 3.1)[, , efCCS] + dimSums(fuelCCSH2, dim = 3.1)[, , efCCS] +
-    dimSums(fuelCCSInd, dim = c(3.1, 3.2))[, , efCCS]
+  # fuelCCS <- dimSums(fuelCCSElec, dim = 3.1)[, , efCCS] + dimSums(fuelCCSH2, dim = 3.1)[, , efCCS] +
+  #   dimSums(fuelCCSInd, dim = c(3.1, 3.2))[, , efCCS]
+  
+  fuelCCS <- dimSums(fuelCCSElec, dim = 3.1)[, , efCCS] + dimSums(fuelCCSH2, dim = 3.1)[, , efCCS]
 
-  CCStoEF <- BALEFtoEF %>% filter(BALEF %in% c("Coal", "Gas"))
+  CCStoEF <- BALEFtoEF %>% filter(BALEF %in% c("Coal", "Gas"))%>% filter(EFS %in% c("HCL", "LGN", "NGS", "OGS"))
   fuelCCS <- toolAggregate(fuelCCS, dim = 3, rel = CCStoEF, from = "EFS", to = "BALEF")
   getItems(fuelCCS, 3) <- paste0("Primary Energy|", getItems(fuelCCS, 3))
   # CCS fuel cannot exceed primary consumption

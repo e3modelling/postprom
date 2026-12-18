@@ -63,9 +63,9 @@ reportIndicators <- function(reports, path, regions, years, blabla_regions) {
     "Final Energy|Agriculture, Fishing, Forestry", "AG",
     "Final Energy|Residential", "HOU",
     "Final Energy|Bunkers|Bunkers aviation", "BAV",
-    "Final Energy|Bunkers|Bunkers maritime", "BMAR",
-    "Final Energy|Non-Energy Use|Petrochemicals Industry", "PCH",
-    "Final Energy|Non-Energy Use|Other Non Energy Uses", "NEN")
+    "Final Energy|Bunkers|Bunkers maritime", "BMAR")
+    # "Final Energy|Non-Energy Use|Petrochemicals Industry", "PCH",
+    # "Final Energy|Non-Energy Use|Other Non Energy Uses", "NEN")
   
   # -------------------------- Commercial +  Residential -------
   Com_Res <- reports[, , c("Final Energy|Residential", "Final Energy|Commercial|Services")]

@@ -44,10 +44,10 @@ reportPrice <- function(path, regions, years, weightsForreportPrice) {
     SBS = c("Bunkers", "Bunkers")
   )
   DSBS_Transport <- rbind(DSBS_Transport, Bunkers)
-  DSBS_NonEnergy <- readGDX(path, "NENSE") %>%
-    as.data.frame() %>%
-    filter(. != "BU") %>%
-    mutate(SBS = "Non-Energy Use")
+  DSBS_NonEnergy <- readGDX(path, "NENSE")
+    # as.data.frame() %>%
+    # filter(. != "BU") %>%
+    # mutate(SBS = "Non-Energy Use")
   DSBS_CDR <- readGDX(path, "CDR") %>%
     as.data.frame() %>%
     mutate(SBS = "Carbon Management")
