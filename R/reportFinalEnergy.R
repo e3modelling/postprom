@@ -32,9 +32,6 @@ reportFinalEnergy <- function(path, regions, years) {
   DSBS_Transport <- readGDX(path, "TRANSE") %>%
     as.data.frame() %>%
     mutate(SBS = "Transportation")
-  DSBS_NonEnergy <- readGDX(path, "NENSE") %>%
-    as.data.frame() %>%
-    mutate(SBS = "Non-Energy Use")
   DSBS_CDR <- readGDX(path, "CDR") %>%
     as.data.frame() %>%
     mutate(SBS = "Carbon Management")
@@ -44,7 +41,7 @@ reportFinalEnergy <- function(path, regions, years) {
   )
   DSBS_SBS <- bind_rows(
     DSBS_Industry, DSBS_Transport,
-    DSBS_NonEnergy, DSBS_CDR, DSBS_COMM
+    DSBS_CDR, DSBS_COMM
   ) %>%
     rename(DSBS = 1) %>%
     left_join(DSBSTable, by = c("DSBS" = "SBS")) %>%
@@ -53,6 +50,7 @@ reportFinalEnergy <- function(path, regions, years) {
   lookup <- setNames(DSBS_SBS$SBS, DSBS_SBS$DSBS)
   # -------------------------- Prepare data --------------------------------------
   fuel <- readGDX(path, "VmFinalEnergy", field = "l")[regions, years, ]
+  V02ConsFuelNonEnergy <- readGDX(path, "V02ConsFuelNonEnergy", field = "l")[regions, years, ]
   bunkerCodes <- intersect(c("BAV", "BMAR"), getItems(fuel, 3.1))
   BAV_BMAR <- NULL
   if (length(bunkerCodes)) {
@@ -76,8 +74,14 @@ reportFinalEnergy <- function(path, regions, years) {
       "Solids", "Fossil Liquids", "Gas", "Heat", "Renewables",
       "Electricity", "Hydrogen", "Other fuels", "Biofuels", "Nuclear"
     ))
-
-  finalPerFuel <- dimSums(fuel, dim = 3.1)
+  
+  #------- Add non-energy
+  common <- intersect(getItems(fuel, 3), getItems(V02ConsFuelNonEnergy, 3))
+  fuel_agg <- fuel
+  fuel_agg[, , common] <- fuel[, , common] + V02ConsFuelNonEnergy[, , common]
+  #------- 
+  
+  finalPerFuel <- dimSums(fuel_agg, dim = 3.1)
   finalPerFuelAggregated <- toolAggregate(finalPerFuel,
     dim = 3, rel = BALEFtoEF,
     from = "EF", to = "BALEF", partrel = TRUE
@@ -106,6 +110,11 @@ reportFinalEnergy <- function(path, regions, years) {
   sectorCarrier <- toolAggregate(fuel, dim = 3.1, rel = sectorMap, from = "DSBS", to = "SBS", partrel = TRUE)
   sectorCarrier <- toolAggregate(sectorCarrier, dim = 3.2, rel = carrierMap, from = "EF", to = "Carrier", partrel = TRUE)
   getItems(sectorCarrier, 3) <- paste0("Final Energy|", gsub("\\.", "|", getItems(sectorCarrier, 3)))
+  
+  #------- Add non-energy
+  sectorCarrierNonEnergy <- toolAggregate(V02ConsFuelNonEnergy, dim = 3.2, rel = carrierMap, from = "EF", to = "Carrier", partrel = TRUE)
+  sectorCarrierNonEnergy <- dimSums(sectorCarrierNonEnergy, 3.1)
+  getItems(sectorCarrierNonEnergy, 3) <- paste0("Final Energy|Non-Energy Use|", getItems(sectorCarrierNonEnergy, 3))
 
   # domesticAviation <- dimSums(fuel[, , "PA"], dim = 3)
   # getItems(domesticAviation, 3) <- "Final Energy|Transportation|Domestic Aviation"
@@ -131,6 +140,11 @@ reportFinalEnergy <- function(path, regions, years) {
   # -------------------------- Rename Variables -------------------------------
   getItems(fuel, 3.1) <- DSBSTable$.te[match(getItems(fuel, 3.1), DSBSTable$SBS)]
   getItems(fuel, 3.2) <- EFSTable$.te[match(getItems(fuel, 3.2), EFSTable$EF)]
+  #------- Add non-energy
+  ConsFuelNonEnergy <- V02ConsFuelNonEnergy
+  getItems(ConsFuelNonEnergy, 3.1) <- DSBSTable$.te[match(getItems(ConsFuelNonEnergy, 3.1), DSBSTable$SBS)]
+  getItems(ConsFuelNonEnergy, 3.2) <- EFSTable$.te[match(getItems(ConsFuelNonEnergy, 3.2), EFSTable$EF)]
+  #-------
   getItems(finalPerFuel, 3.1) <- paste0("Final Energy|", EFSTable$.te[match(getItems(finalPerFuel, 3.1), EFSTable$EF)])
   getItems(fuelWOBunkers, 3.1) <- paste0("Final Energy w/o bunkers", getItems(fuelWOBunkers, 3.1))
   getItems(finalPerFuelAggregated, 3.1) <- paste0("Final Energy|", getItems(finalPerFuelAggregated, 3.1))
@@ -154,6 +168,9 @@ reportFinalEnergy <- function(path, regions, years) {
   ) # prepend SBS (e.g., IS|HCL -> Industry|IS|HCL)
 
   getItems(fuel, 3) <- paste0("Final Energy|", name)
+  # ---------------- Non Energy
+  nameNonEnergy <- gsub("\\.", "|", getItems(ConsFuelNonEnergy, dim = 3)) # e.g., IS.HCL --> IS|HCL
+  getItems(ConsFuelNonEnergy, 3) <- paste0("Final Energy|Non-Energy Use|", nameNonEnergy)
   # -------------------------- Data centers, Infrastructure --------------
   scenarioICT <- readGDX(path, "ICT")[[1]]
   getItems(fuel, 3) <- gsub(
@@ -170,6 +187,7 @@ reportFinalEnergy <- function(path, regions, years) {
   fuel[, years[years > "y2023"], "Final Energy|Commercial|Data centers and Networks|Infrastructure", pmatch = TRUE] <- fuel[, years[years > "y2023"], "Final Energy|Commercial|Data centers and Networks|Infrastructure", pmatch = TRUE] * (1 - 1 / (1 + ifelse(scenarioICT == "Upper", 0.91, 0.78)))
   fuel[, years[years <= "y2023"], "Final Energy|Commercial|Data centers and Networks|Infrastructure", pmatch = TRUE] <- fuel[, years[years <= "y2023"], "Final Energy|Commercial|Data centers and Networks|Infrastructure", pmatch = TRUE] * (1 - 1 / (1 + 0.91))
   # ----------------------------------------------------------------------------
+  fuel <- mbind(fuel, ConsFuelNonEnergy)
   fuel <- helperAggregateLevel(fuel, level = 1, recursive = TRUE)
   # =========================== Auxiliary variables ======================
   # --------------------------- Residential & Comercial ------------------
@@ -200,7 +218,7 @@ reportFinalEnergy <- function(path, regions, years) {
   # ============================ Add units ================================
   magpie_object <- mbind(
     fuel, finalPerFuel, fuelWOBunkers,
-    resCom, finalPerFuelAggregated, agriculture, Biofuels, BAV_BMAR, sectorCarrier,
+    resCom, finalPerFuelAggregated, agriculture, Biofuels, BAV_BMAR, sectorCarrier, sectorCarrierNonEnergy,
     reportHeatingFuel(path, regions, years, DSBSTable, sectorMap),
     reportDACEnergy(path, regions, years)
   )
