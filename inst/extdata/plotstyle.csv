@@ -102,10 +102,10 @@ Emissions|CH4|Energy,Energy,#661a00,area
 Emissions|CH4|AFOLU,AFOLU,#595933,area
 Emissions|CH4|Waste,Waste,#ffcc00,area
 Emissions|CH4,Total,black,solidLine
-Emissions|N2O|Industrial Processes,Industrial Processes,#661a00,area
-Emissions|N2O|Energy,Energy,#595933,area
-Emissions|N2O|AFOLU,AFOLU,#ffcc00,area
-Emissions|N2O|Waste,Waste,#337fff,area
+Emissions|N2O|Industrial Processes,Industrial Processes,#337fff,area
+Emissions|N2O|Energy,Energy,#661a00,area
+Emissions|N2O|AFOLU,AFOLU,#595933,area
+Emissions|N2O|Waste,Waste,#ffcc00,area
 Emissions|N2O,Total,black,solidLine
 Emissions|HFC,Emissions|HFC,#661a00,dLine
 Emissions|PFC,Emissions|PFC,#661a00,dLine
