@@ -88,7 +88,7 @@ reportFinalEnergy <- function(path, regions, years) {
   )
   keep <- setdiff(unique(BALEFtoEF$BALEF), EFSTable$.te[match(getItems(finalPerFuel, 3.1), EFSTable$EF)])
   finalPerFuelAggregated <- finalPerFuelAggregated[, , keep]
-  fuelWOBunkers <- dimSums(fuel[, , c("BU"), invert = TRUE], dim = 3)
+  fuelWOBunkers <- dimSums(fuel_agg[, , c("BU"), invert = TRUE], dim = 3)
 
   # -------------------------- Sector by carrier ------------------------------
   sectorMap <- bind_rows(
