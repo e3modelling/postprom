@@ -30,6 +30,10 @@ reportInvestments <- function(path, regions, years) {
   newCapacity <- readGDX(path, "V04NewCapElec", field = "l")[regions, years, ]
   availability <- readGDX(path, "i04AvailRate", field = "l")[regions, years, ]
   overnightCost <- readGDX(path, "i04GrossCapCosSubRen", field = "l")[regions, years, ]
+  i05CostCapH2Prod <- readGDX(path, "i05CostCapH2Prod", field = "l")[regions, years, ]
+  VmCapH2 <- readGDX(path, "VmCapH2", field = "l")[regions, years, ]
+  i05AvailH2Prod <- readGDX(path, "i05AvailH2Prod", field = "l")[regions, years, ]
+  H2TECH <- rgdx.set(path, "H2TECH", te = TRUE)
   capitalCost <- readGDX(path, "i04GrossCapCosSubRen", field = "l")[regions, years, ] * 1000 #kUS$2015 to US$2015
 
   nominalNewCapacity <- newCapacity / availability
@@ -55,8 +59,16 @@ reportInvestments <- function(path, regions, years) {
   policyCost[!is.finite(policyCost)] <- 0
   getItems(policyCost, 3) <- "Policy Cost|Energy System"
   policyCost <- add_dimension(policyCost, dim = 3.2, add = "unit", nm = "million US$2015/yr")
-
-  return(mbind(investment, capitalCost, policyCost))
+  
+  
+  ###Investment Energy Supply Hydrogen
+  InvestmentH2 <- i05CostCapH2Prod * VmCapH2 / i05AvailH2Prod
+  InvestmentH2 <- toolAggregate(InvestmentH2, dim = 3, rel = H2TECH, from = "STECH", to = ".te")
+  getItems(InvestmentH2, 3) <- paste0("Investment|Energy Supply|Hydrogen|", getItems(InvestmentH2, 3))
+  InvestmentH2 <- InvestmentH2 * 10^-6
+  InvestmentH2 <- add_dimension(InvestmentH2, dim = 3.2, add = "unit", nm = "million US$2015/yr")
+  
+  return(mbind(investment, capitalCost, policyCost, InvestmentH2))
 }
 
 # Helper ----------------------------------------------------------------------------------------

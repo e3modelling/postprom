@@ -23,6 +23,9 @@
 reportTransformationInput <- function(path, regions, years) {
   V03InpTotTransf <- readGDX(path, c("V03InpTotTransf"), field = "l")[regions, years, ]
   units <- sub(".*\\((.*)\\).*", "\\1", V03InpTotTransf@description)
+  VmConsFiEneSec <- readGDX(path, c("VmConsFiEneSec"), field = "l")[regions, years, ]
+  ### Add to V03InpTotTransf the VmConsFiEneSec
+  V03InpTotTransf <- V03InpTotTransf + VmConsFiEneSec
   
   SSBSTable <- rgdx.set(path, "SSBS", te = TRUE)
   SSBSTable$.te[SSBSTable$.te == "Hydrogen storage and delivery"] <- "Hydrogen"
